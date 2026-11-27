@@ -1,0 +1,36 @@
+name: build-saher-movies-app
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack project
+        run: tar xzf project.tar.gz && ls
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build debug APK
+        run: gradle :app:assembleDebug --no-daemon --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: saher-movies-apk
+          path: app/build/outputs/apk/debug/*.apk
+      - name: Publish raw APK as release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+          cp "$APK" saher-movies.apk
+          unzip -tq saher-movies.apk
+          ls -l saher-movies.apk
+          sha256sum saher-movies.apk
+          gh release create "apks-saher-${{ github.run_number }}" saher-movies.apk --repo "$GITHUB_REPOSITORY" --title "ساحر موفيز APK (run ${{ github.run_number }})" --notes "ساحر موفيز - صنعه الساحر. Raw debug APK."
